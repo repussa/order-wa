@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Order & Follow-up WA</title>
+<meta name="claude:search" content="Aplikasi pencatat order pelanggan untuk dua nomor WhatsApp. Berisi nama customer, barang, harga, perkiraan tiba, status, dan template chat follow-up yang bisa langsung dikirim lewat WhatsApp. Mirip CRM kecil atau buku order.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Order WA">
+<meta name="theme-color" content="#0f7a4f">
+<style>
+:root{--bg:#f3f5f2;--card:#fff;--ink:#17211b;--mute:#66746b;--line:#dbe2dc;--acc:#0f7a4f;--acc-ink:#fff;--warn:#b4400f;--warnbg:#fdeee5;--okbg:#e4f3ea;--blue:#1f5f9e;--bluebg:#e6eff8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101612;--card:#18211b;--ink:#e8efe9;--mute:#97a69c;--line:#2a372e;--acc:#3ecf8e;--acc-ink:#06210f;--warn:#ff9d6b;--warnbg:#3a2218;--okbg:#17321f;--blue:#7db5ee;--bluebg:#17283a}}
+:root[data-theme="dark"]{--bg:#101612;--card:#18211b;--ink:#e8efe9;--mute:#97a69c;--line:#2a372e;--acc:#3ecf8e;--acc-ink:#06210f;--warn:#ff9d6b;--warnbg:#3a2218;--okbg:#17321f;--blue:#7db5ee;--bluebg:#17283a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:16px 14px 80px}
+h1{font-size:22px;margin:4px 0 2px}
+.sub{color:var(--mute);font-size:14px;margin:0 0 14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}
+.tab{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.bar{display:flex;gap:8px;margin-bottom:14px}
+input,select,textarea{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+button{font:inherit;cursor:pointer}
+.btn{border:0;background:var(--acc);color:var(--acc-ink);padding:10px 14px;border-radius:8px;font-weight:600;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500}
+.btn.sm{padding:7px 10px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.name{font-weight:700;font-size:17px}
+.meta{color:var(--mute);font-size:13px}
+.item{margin:8px 0 2px}
+.price{font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.badge{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--bluebg);color:var(--blue);font-weight:600}
+.badge.ok{background:var(--okbg);color:var(--acc)}
+.badge.late{background:var(--warnbg);color:var(--warn)}
+.fu{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.fu textarea{min-height:96px;margin:8px 0}
+.hist{margin-top:10px;font-size:13px;color:var(--mute)}
+.hist div{padding:6px 0;border-top:1px solid var(--line)}
+form{display:grid;gap:10px}
+form label{font-size:13px;color:var(--mute);display:grid;gap:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+.note{font-size:12.5px;color:var(--mute);margin-top:18px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Order & follow-up pelanggan</h1>
+<p class="sub">Catat order dari 2 nomor WA, lalu kirim follow-up dengan sekali tekan.</p>
+<div class="tabs" id="tabs"></div>
+<div class="bar"><input id="q" type="search" placeholder="Cari nama atau barang"><button class="btn" id="add">Tambah order</button></div>
+<section id="formWrap" hidden class="card"></section>
+<section id="list"></section>
+<p class="note">Data tersimpan di browser perangkat ini saja. Tombol Kirim membuka WhatsApp di HP kamu dengan pesan sudah terisi. Pastikan yang terbuka adalah WA dari nomor yang sesuai.</p>
+</main>
+<script>
+const LINES={a:{label:"0857-4644-3100",num:"6285746443100"},b:{label:"0817-5002-555",num:"628175002555"}};
+const STATUS=["Diproses","Dikirim","Sampai"];
+let orders=[],filter="all",open=null,editing=null,query="";
+try{orders=JSON.parse(localStorage.getItem("orders-v1")||"[]")}catch(e){orders=[]}
+const save=()=>{try{localStorage.setItem("orders-v1",JSON.stringify(orders))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rp=n=>"Rp"+Number(n||0).toLocaleString("id-ID");
+const today=()=>new Date().toISOString().slice(0,10);
+const fmtD=d=>d?new Date(d+"T00:00:00").toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long"}):"belum ditentukan";
+const wa=p=>{p=String(p).replace(/\D/g,"");if(p.startsWith("0"))p="62"+p.slice(1);return p};
+const TPL={
+ konfirmasi:o=>`Halo kak ${o.name}, terima kasih sudah order ${o.item} (${rp(o.price)}). Pesanannya kami proses ya. Perkiraan sampai ${fmtD(o.eta)}.`,
+ kirim:o=>`Halo kak ${o.name}, pesanan ${o.item} sudah kami kirim. Perkiraan sampai ${fmtD(o.eta)}. Kabari kami kalau ada kendala ya kak.`,
+ bayar:o=>`Halo kak ${o.name}, kami mengingatkan pembayaran ${o.item} sebesar ${rp(o.price)}. Kalau sudah transfer, mohon kirim buktinya ya kak. Terima kasih.`,
+ telat:o=>`Halo kak ${o.name}, mohon maaf pesanan ${o.item} belum sampai sesuai perkiraan. Kami sedang cek ke ekspedisi dan akan kabari secepatnya ya kak.`,
+ sampai:o=>`Halo kak ${o.name}, pesanan ${o.item} sudah sampai ya? Barangnya sudah sesuai? Kalau ada kendala kabari kami ya kak.`
+};
+const TPLN={konfirmasi:"Konfirmasi order",kirim:"Barang dikirim",bayar:"Ingatkan pembayaran",telat:"Minta maaf telat",sampai:"Cek barang sampai"};
+function tabs(){
+ const c=k=>k==="all"?orders.length:orders.filter(o=>o.line===k).length;
+ $("#tabs").innerHTML=[["all","Semua"],["a",LINES.a.label],["b",LINES.b.label]].map(([k,l])=>`<button class="tab" data-tab="${k}" aria-pressed="${filter===k}">${l} (${c(k)})</button>`).join("");
+}
+function card(o){
+ const late=o.status!=="Sampai"&&o.eta&&o.eta<today();
+ const isOpen=open===o.id;
+ return `<article class="card" data-id="${o.id}">
+ <div class="top"><div><div class="name">${esc(o.name)}</div><div class="meta">${esc(o.phone)} • via ${LINES[o.line].label}</div></div>
+ <span class="badge ${o.status==="Sampai"?"ok":late?"late":""}">${late?"Telat • ":""}${o.status}</span></div>
+ <div class="item">${esc(o.item)}</div>
+ <div><span class="price">${rp(o.price)}</span> <span class="meta">• tiba ${fmtD(o.eta)}</span></div>
+ <div class="row"><button class="btn sm" data-act="fu">${isOpen?"Tutup follow-up":"Follow-up"}</button>
+ <button class="btn ghost sm" data-act="next">${o.status==="Diproses"?"Tandai dikirim":o.status==="Dikirim"?"Tandai sampai":"Buka lagi"}</button>
+ <button class="btn ghost sm" data-act="edit">Ubah</button><button class="btn ghost sm" data-act="del">Hapus</button></div>
+ ${isOpen?fu(o):""}</article>`;
+}
+function suggest(o){return o.status==="Sampai"?"sampai":o.status==="Dikirim"?(o.eta&&o.eta<today()?"telat":"kirim"):"konfirmasi"}
+function fu(o){
+ const t=suggest(o);
+ return `<div class="fu"><select data-tpl>${Object.keys(TPL).map(k=>`<option value="${k}" ${k===t?"selected":""}>${TPLN[k]}</option>`).join("")}</select>
+ <textarea data-msg>${esc(TPL[t](o))}</textarea>
+ <div class="row" style="margin-top:0"><button class="btn sm" data-act="send">Kirim lewat WA</button><button class="btn ghost sm" data-act="copy">Salin</button></div>
+ <div class="hist"><strong>Riwayat follow-up</strong>${(o.history||[]).length?o.history.slice().reverse().map(h=>`<div>${new Date(h.t).toLocaleString("id-ID",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}: ${esc(h.msg)}</div>`).join(""):"<div>Belum ada.</div>"}</div></div>`;
+}
+function render(){
+ tabs();
+ const l=orders.filter(o=>(filter==="all"||o.line===filter)&&(o.name+" "+o.item).toLowerCase().includes(query.toLowerCase()))
+  .sort((x,y)=>(x.status==="Sampai")-(y.status==="Sampai")||(x.eta||"9").localeCompare(y.eta||"9"));
+ $("#list").innerHTML=l.length?l.map(card).join(""):`<div class="empty">Belum ada order. Tekan Tambah order untuk mulai.</div>`;
+}
+function showForm(o){
+ editing=o?o.id:null;const v=o||{name:"",phone:"",line:filter==="b"?"b":"a",item:"",price:"",eta:"",status:"Diproses"};
+ $("#formWrap").hidden=false;
+ $("#formWrap").innerHTML=`<form id="f"><div class="two"><label>Nama customer<input name="name" required value="${esc(v.name)}"></label><label>No. WA customer<input name="phone" required inputmode="tel" placeholder="08xxxxxxxxxx" value="${esc(v.phone)}"></label></div>
+ <label>Order barang apa<input name="item" required value="${esc(v.item)}"></label>
+ <div class="two"><label>Harga (Rp)<input name="price" type="number" min="0" inputmode="numeric" value="${esc(v.price)}"></label><label>Perkiraan sampai<input name="eta" type="date" value="${esc(v.eta)}"></label></div>
+ <div class="two"><label>Masuk lewat nomor<select name="line"><option value="a" ${v.line==="a"?"selected":""}>${LINES.a.label}</option><option value="b" ${v.line==="b"?"selected":""}>${LINES.b.label}</option></select></label>
+ <label>Status<select name="status">${STATUS.map(s=>`<option ${v.status===s?"selected":""}>${s}</option>`).join("")}</select></label></div>
+ <div class="row" style="margin:0"><button class="btn" type="submit">Simpan</button><button class="btn ghost" type="button" id="cancel">Batal</button></div></form>`;
+ $("#formWrap").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("#add").onclick=()=>showForm();
+$("#q").oninput=e=>{query=e.target.value;render()};
+document.addEventListener("click",e=>{
+ const tb=e.target.closest("[data-tab]");if(tb){filter=tb.dataset.tab;render();return}
+ if(e.target.id==="cancel"){$("#formWrap").hidden=true;return}
+ const b=e.target.closest("[data-act]");if(!b)return;
+ const c=b.closest(".card"),o=orders.find(x=>x.id===c.dataset.id),a=b.dataset.act;
+ if(a==="fu"){open=open===o.id?null:o.id;render()}
+ else if(a==="next"){o.status=o.status==="Diproses"?"Dikirim":o.status==="Dikirim"?"Sampai":"Diproses";save();render()}
+ else if(a==="edit")showForm(o);
+ else if(a==="del"){if(b.dataset.sure){orders=orders.filter(x=>x.id!==o.id);save();render()}else{b.dataset.sure=1;b.textContent="Yakin hapus?"}}
+ else if(a==="copy"){const m=c.querySelector("[data-msg]").value;try{navigator.clipboard.writeText(m);b.textContent="Tersalin"}catch(_){c.querySelector("[data-msg]").select()}}
+ else if(a==="send"){const m=c.querySelector("[data-msg]").value;
+  o.history=(o.history||[]).concat({t:Date.now(),msg:m});save();
+  window.open("https://wa.me/"+wa(o.phone)+"?text="+encodeURIComponent(m),"_blank");render()}
+});
+document.addEventListener("change",e=>{
+ if(e.target.matches("[data-tpl]")){const c=e.target.closest(".card"),o=orders.find(x=>x.id===c.dataset.id);c.querySelector("[data-msg]").value=TPL[e.target.value](o)}
+});
+document.addEventListener("submit",e=>{
+ e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.price=Number(d.price)||0;
+ if(editing){Object.assign(orders.find(x=>x.id===editing),d)}else orders.push({id:"o"+Date.now(),history:[],...d});
+ save();$("#formWrap").hidden=true;render();
+});
+render();
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
